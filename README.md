@@ -1,98 +1,123 @@
 # LatticeShift
 
-Deterministic cryptographic verification oracles for post-quantum cryptography
-(PQC) migrations.
+**Deterministic Cryptographic Verification Oracles for Post-Quantum Migrations**
 
 * **License:** Apache-2.0
-* **Runtime:** Python 3.12+ with zero third-party runtime dependencies (stdlib
-  only + local OpenSSL 3.5+ / 4.0)
-* **Execution model:** 100% local, deterministic, offline (no LLM API calls, no
-  cloud services, no telemetry)
+* **Runtime:** Python 3.12+ (zero third-party runtime dependencies; stdlib only + local OpenSSL 3.5+/4.0)
+* **Execution:** 100% local, deterministic, offline / air-gap ready (zero LLM API calls, zero telemetry)
 
-## Why LatticeShift
+## Why LatticeShift Exists (The Verification Gap)
 
-Migrating applications to NIST FIPS 203 (`ML-KEM`), FIPS 204 (`ML-DSA`), and
-FIPS 205 (`SLH-DSA`) introduces failure modes that static crypto scanners and
-self-referential unit tests miss:
+Ahead of the January 1, 2027 NSA CNSA 2.0 acquisition gate, engineering teams
+and coding agents migrating codebases to NIST FIPS 203 (`ML-KEM`), FIPS 204
+(`ML-DSA`), and FIPS 205 (`SLH-DSA`) face a verified failure mode documented in
+`PQCMigrate-Bench` (December 2026, 22 real-world migration tasks across 17
+open-source repos: frontier coding agents passed only 50% to 55% end-to-end):
+migrated code routinely passes local unit tests while shipping silently broken
+cryptography. Examples include self-consistent wrong KDF/hash combiners that
+fail against an independent peer, missing rejection of truncated or
+trailing-byte-extended signatures, broken legacy fallback, and silent database
+`VARCHAR` or 4 KB HTTP cookie truncation on kilobyte-scale PQC keys and
+signatures (`ML-KEM-1024` 1,568 B public keys; `ML-DSA-87` 2,592 B public keys
+and 4,627 B raw signatures).
 
-* **Self-consistent wrong crypto:** Two copies of migrated code agree on the
-  same broken KDF or encoding while failing interoperability with an independent
-  implementation.
-* **Missing negative boundary checks:** Verifiers that accept empty, truncated,
-  or trailing-byte-extended signatures, or break ML-KEM implicit rejection.
-* **The kilobyte cliff:** Larger PQC keys and signatures (`ML-KEM-1024` 1,568 B
-  public keys; `ML-DSA-87` 2,592 B public keys and 4,627 B raw signatures)
-  silently truncating in `VARCHAR` columns, fixed byte buffers, or 4 KB HTTP
-  cookies.
-* **Draft and downgraded compliance:** Shipping pre-FIPS `Kyber`/`Dilithium`
-  draft identifiers, obsolete TLS codepoint `0x6399`, or undersized parameter
-  sets under `cnsa-2.0`.
+LatticeShift does not replace discovery tools (`CBOMkit`, `PQCensus`) or coding
+agents. It sits downstream as a deterministic verification engine that ingests
+CycloneDX 1.6+ CBOMs or scans repositories directly, compiles a compliance plan
+(`cnsa-2.0`, `nist-hybrid-2027`), and gates candidate migrations behind four
+independent cryptographic oracles.
 
-LatticeShift sits downstream of CBOM discovery tools and coding agents to gate
-migrations behind deterministic, independent verification oracles.
+## 60-Second Offline Quickstart
 
-## Current Milestone (Days 1 and 2)
-
-* **Immutable FIPS 203 / 204 / 205 and hybrid registry (`latticeshift.registry`):**
-  Exact raw, hex, base64, base64url, SPKI DER/PEM, and PKCS#8 DER/PEM byte
-  budgets verified directly against NIST FIPS 203 (Table 3), FIPS 204
-  (Table 2), FIPS 205 (Table 2), NIST CSOR OIDs, IANA TLS Supported Groups,
-  RFC 10024, and local OpenSSL 4.0. Also tracks banned pre-FIPS draft names,
-  OIDs, and obsolete TLS codepoints (`0x6399`, `0x639A`).
-* **Compliance profiles (`latticeshift.profiles`):**
-  * `cnsa-2.0` (flagship profile): enforces `ML-KEM-1024`, `ML-DSA-87`,
-    `SecP384r1MLKEM1024` / `MLKEM1024`, `AES-256`, `SHA-384` / `SHA-512`, and
-    prohibits classical-only algorithms and classical fallback.
-  * `nist-hybrid-2027`: enforces `X25519MLKEM768` / `SecP384r1MLKEM1024`,
-    `ML-KEM-768` / `ML-KEM-1024`, `ML-DSA-65` / `ML-DSA-87`, while permitting
-    classical fallback during transition.
-* **Local environment doctor (`latticeshift doctor`):** Verifies local OpenSSL
-  >= 3.5 and PQC algorithm availability (`ML-KEM-1024`, `ML-DSA-87`,
-  `X25519MLKEM768`, `SecP384r1MLKEM1024`) without writing any host state.
-* **CycloneDX 1.6 CBOM ingest/export, static scanner, and migration planner:**
-  * `latticeshift scan`: Python AST, Go, Nginx, Envoy, and OpenSSH static
-    scanner with strict private-key redaction (SHA-256 fingerprint only; zero
-    key bytes emitted), exporting deterministic CycloneDX 1.6 CBOM JSON.
-  * `latticeshift plan`: imports CycloneDX 1.6+ CBOMs (from LatticeShift,
-    cbomkit, or PQCensus) or scans a directory directly to emit
-    `migration-plan.json` with target PQC algorithms, serialized byte budgets,
-    and required verification oracles.
-
-## Quickstart
+Prerequisites: Python 3.12+, `uv`, and local OpenSSL >= 3.5 (with FIPS 203/204
+and hybrid TLS group support).
 
 ```bash
-# Check local OpenSSL PQC readiness (read-only, zero host state written)
+# 1. Verify local OpenSSL PQC readiness (read-only, writes zero host state)
 uv run latticeshift doctor --json
 
-# Scan a repository and export a deterministic CycloneDX 1.6 CBOM
-uv run latticeshift scan path/to/repo --format cbom --output cbom.json
+# 2. Scan a target repository and export a deterministic CycloneDX 1.6 CBOM
+uv run latticeshift scan examples/acme-auth-service/before --format cbom --output before-cbom.json
 
-# Compile a CNSA 2.0 migration plan from a CycloneDX 1.6 CBOM
-uv run latticeshift plan --cbom cbom.json --profile cnsa-2.0 --output migration-plan.json
+# 3. Compile a CNSA 2.0 migration plan with exact byte budgets and required oracles
+uv run latticeshift plan --cbom before-cbom.json --profile cnsa-2.0 --output migration-plan.json
 
-# Inspect standardized PQC byte budgets and compliance profiles
-uv run latticeshift registry --algorithm ML-DSA-87 --json
-uv run latticeshift profiles --profile cnsa-2.0 --json
+# 4. Verify a migrated service and emit a tamper-evident receipt
+uv run latticeshift verify examples/acme-auth-service/after_verified \
+  --profile cnsa-2.0 \
+  --before-cbom before-cbom.json \
+  --adapter examples/acme-auth-service/after_verified/adapter.py \
+  --exec-adapter --acvp \
+  --receipt-json LATTICESHIFT-RECEIPT.json \
+  --receipt-md LATTICESHIFT-RECEIPT.md
 
-# Run unit tests
-uv run pytest
+# 5. Re-verify the receipt SHA-256 chain (exits non-zero on any 1-byte tamper)
+uv run latticeshift receipt --verify LATTICESHIFT-RECEIPT.json
+
+# Or run the complete offline before -> after_broken -> after_verified demo (< 15s)
+./examples/run_demo.sh
 ```
 
-## Planned Verification Oracles
+## The Four Deterministic Oracles
 
-1. **Oracle A (Cross-Peer Interop & NIST ACVP KATs):** Cross-verifies KEM and
-   signature operations against independent local OpenSSL 3.5+/4.0 and NIST
-   ACVP test vectors.
-2. **Oracle B (Hybrid TLS & Negative Boundaries):** Verifies hybrid TLS
-   negotiation, fallback policy, and malformed signature/ciphertext rejection.
-3. **Oracle C (Storage & Wire Size Budgets):** Checks SQL DDL, ORM fields,
-   fixed buffers, and HTTP cookie/JWT ceilings against exact PQC serialized
-   sizes.
-4. **Oracle D (Policy Gate & Tamper-Evident Receipts):** Enforces draft-OID
-   bans, profile floors, before/after CycloneDX CBOM diffs, and SHA-256
-   verification receipts.
+| Oracle | Purpose | Example Failure Codes Caught |
+| :--- | :--- | :--- |
+| **Oracle A (Cross-Peer Interop & NIST ACVP KATs)** | Bidirectional ML-KEM and ML-DSA interop against local OpenSSL 3.5+/4.0 plus bundled public-domain NIST ACVP FIPS 203/204 vectors. | `INTEROP_SHARED_SECRET_MISMATCH`, `KEY_LENGTH_MISMATCH`, `INTEROP_SIGNATURE_VERIFY_FAILED`, `ACVP_KAT_MISMATCH` |
+| **Oracle B (Hybrid TLS, Fallback & Negative Boundaries)** | Local `openssl s_client` hybrid TLS 1.3 negotiation (`SecP384r1MLKEM1024`, `X25519MLKEM768`), fallback and TLS 1.2 downgrade probes, plus malformed signature and ML-KEM implicit-rejection battery. | `TLS_HYBRID_GROUP_NOT_NEGOTIATED`, `TLS_CLASSICAL_FALLBACK_ALLOWED`, `TLS_LEGACY_PROTOCOL_ACCEPTED`, `NEGATIVE_EXTENDED_SIG_ACCEPTED`, `NEGATIVE_KEM_IMPLICIT_REJECTION_BROKEN` |
+| **Oracle C (Storage, Buffer & Wire Size Budgets)** | Static inspection of SQL DDL (`VARCHAR`/`VARBINARY`), SQLAlchemy/Django ORM fields, Go/C fixed `[N]byte` buffers, HTTP cookie/JWT 4 KB caps, plus runtime adapter payload checks. | `STORAGE_OVERFLOW_VARCHAR`, `STORAGE_OVERFLOW_ORM`, `BUFFER_OVERFLOW_FIXED_ARRAY`, `WIRE_OVERFLOW_HTTP_COOKIE` |
+| **Oracle D (Policy Gate & Before/After CBOM Diff)** | Bans pre-FIPS draft names/OIDs (`Kyber`, `Dilithium`, `0x6399`), bans handwritten lattice math, enforces CNSA 2.0 floors, and computes deterministic CycloneDX 1.6 CBOM diffs. | `DRAFT_IDENTIFIER_BANNED`, `POLICY_PARAM_BELOW_CNSA_2_0`, `HANDWRITTEN_LATTICE_MATH_BANNED`, `CBOM_DIFF_NEW_VIOLATIONS` |
 
-## Security
+## Using LatticeShift With Coding Agents (Stdio MCP)
 
-See [SECURITY.md](SECURITY.md) for the security model, non-goals, and
-vulnerability reporting process.
+LatticeShift includes a zero-dependency stdio JSON-RPC 2.0 MCP server exposing
+four tools (`latticeshift_scan`, `latticeshift_plan`, `latticeshift_verify`,
+`latticeshift_receipt`) so any local coding agent can iterate until all oracles
+return `PASS` with zero paid API calls inside LatticeShift:
+
+```bash
+# Example stdio MCP registration for Claude Code or compatible MCP clients
+claude mcp add latticeshift -- uv run --directory /path/to/latticeshift latticeshift mcp
+```
+
+## Comparison With Existing PQC Tools
+
+| Tool | Primary Role | Cross-Peer OpenSSL Interop & ACVP KATs | Malformed-Input Negative Battery | SQL / Buffer / Cookie Size Oracle | Offline / Air-Gap |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **CBOMkit** | AST & container CycloneDX CBOM discovery | No | No | No | Yes |
+| **PQCensus** | Static crypto inventory and migration planning | No | No | No | Yes |
+| **DrCintas/quantum-safe** | Agent `SKILL.md` playbooks + regex scan + live TLS script | No | No | No | Partial |
+| **Factory-AI/migrate-post-quantum** | Multi-agent `SKILL.md` org audit & PR workflow | No | No | No | No |
+| **quantakrypto/pqc-tools** | Scanner, codemods, MCP, primitive-level `Sieve` KATs | Primitive-level only | Primitive-level only | No | Yes |
+| **pqproof** | Static before/after evidence hash (KpqC/KISA) | No (static only) | No | No | Yes |
+| **pqshift.dev** | Commercial SaaS bot for TLS/SSH curve PRs | TLS handshake only | No | No | No (SaaS) |
+| **LatticeShift** | Application-level deterministic verification oracles | **Yes** | **Yes** | **Yes** | **Yes** |
+
+## Example Verification Receipt
+
+```markdown
+# LatticeShift Verification Receipt (REQUIRES-CRYPTO-REVIEW)
+
+* **Overall Verdict:** `PASS`
+* **Profile:** `cnsa-2.0`
+* **OpenSSL Reference Peer:** `4.0.3`
+* **Auto-Merge Allowed:** `False` (human cryptographic review required)
+
+| Oracle | Verdict | Passed | Failed | Blocked |
+| :--- | :--- | ---: | ---: | ---: |
+| `oracle_a_acvp_ml_dsa` | `PASS` | 2 | 0 | 0 |
+| `oracle_a_acvp_ml_kem` | `PASS` | 1 | 0 | 0 |
+| `oracle_a_dsa_interop` | `PASS` | 3 | 0 | 0 |
+| `oracle_a_kem_interop` | `PASS` | 3 | 0 | 0 |
+| `oracle_b_dsa_negative` | `PASS` | 7 | 0 | 0 |
+| `oracle_b_kem_negative` | `PASS` | 4 | 0 | 0 |
+| `oracle_b_tls` | `PASS` | 4 | 0 | 0 |
+| `oracle_c_size` | `PASS` | 1 | 0 | 0 |
+| `oracle_d_policy` | `PASS` | 5 | 0 | 0 |
+```
+
+## Threat Model and Non-Goals
+
+See [THREAT_MODEL.md](THREAT_MODEL.md) and [SECURITY.md](SECURITY.md).
+LatticeShift never auto-merges pull requests, does not implement custom lattice
+math, and does not provide side-channel timing or FIPS 140-3 CMVP certification
+guarantees.
