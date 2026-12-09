@@ -17,8 +17,9 @@ htmlcov/
 .vscode/
 .idea/
 
-# Secrets and private key material (never commit)
+# Secrets and private key material (never commit real keys; synthetic test fixture allowed)
 *.key
+!tests/fixtures/**/*.key
 *.pem
 *.p12
 *.pfx
