@@ -525,7 +525,6 @@ def _check_go_or_c_file(
 ) -> list[OracleCheck]:
     checks: list[OracleCheck] = []
     lines = text.splitlines()
-    line_map = dict(enumerate(lines, start=1))
     for lineno, line in enumerate(lines, start=1):
         if _IGNORE_MARKER in line.lower():
             continue
