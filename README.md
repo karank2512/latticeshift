@@ -81,16 +81,21 @@ claude mcp add latticeshift -- uv run --directory /path/to/latticeshift lattices
 
 ## Comparison With Existing PQC Tools
 
-| Tool | Primary Role | Cross-Peer OpenSSL Interop & ACVP KATs | Malformed-Input Negative Battery | SQL / Buffer / Cookie Size Oracle | Offline / Air-Gap |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **CBOMkit** | AST & container CycloneDX CBOM discovery | No | No | No | Yes |
-| **PQCensus** | Static crypto inventory and migration planning | No | No | No | Yes |
-| **DrCintas/quantum-safe** | Agent `SKILL.md` playbooks + regex scan + live TLS script | No | No | No | Partial |
-| **Factory-AI/migrate-post-quantum** | Multi-agent `SKILL.md` org audit & PR workflow | No | No | No | No |
-| **quantakrypto/pqc-tools** | Scanner, codemods, MCP, primitive-level `Sieve` KATs | Primitive-level only | Primitive-level only | No | Yes |
-| **pqproof** | Static before/after evidence hash (KpqC/KISA) | No (static only) | No | No | Yes |
-| **pqshift.dev** | Commercial SaaS bot for TLS/SSH curve PRs | TLS handshake only | No | No | No (SaaS) |
-| **LatticeShift** | Application-level deterministic verification oracles | **Yes** | **Yes** | **Yes** | **Yes** |
+The table below summarizes each project's stated scope directly from its own
+published README or homepage (verified December 9, 2026). LatticeShift is
+designed to complement discovery tools and coding-agent workflows rather than
+replace them.
+
+| Project | License / Distribution | Stated Scope (From Project Docs) |
+| :--- | :--- | :--- |
+| **[CBOMkit](https://github.com/cbomkit/cbomkit)** | Apache-2.0 (self-hosted Docker/Podman/Helm) | Scans source code without building it to generate CycloneDX CBOMs, provides a web UI and API for asset exploration, and supports OPA compliance checks. |
+| **[PQCensus](https://github.com/XiantingWu/PQCensus)** | Apache-2.0 (local Python CLI, zero mandatory runtime deps) | Local static-analysis tool for evidence-grounded cryptographic inventory and post-quantum migration planning with no LLM/API key and no target-code execution. |
+| **[DrCintas/quantum-safe](https://github.com/DrCintas/quantum-safe)** | MIT (Agent Skill `SKILL.md` + stdlib scanner) | Agent skill guiding codebases through inventory, prioritization, hybrid ML-KEM/ML-DSA/SLH-DSA migration, and verification workflows (tests, backward-compatibility checks, live TLS checks, and size-limit checks). |
+| **[Factory-AI/migrate-post-quantum](https://github.com/Factory-AI/migrate-post-quantum)** | MIT (Agent Skill `SKILL.md`) | Multi-agent skill for read-only 5-area organizational audits (product, build, cloud infrastructure, corporate, vendors) and pull-request remediation workflows. |
+| **[quantakrypto/pqc-tools](https://github.com/quantakrypto/pqc-tools)** | Apache-2.0 (TypeScript/Node, zero runtime deps) | Monorepo including `qScan` (14-language scanner with `--mandate cnsa-2.0`), a 16-tool MCP server, `qremediate` (whose docs note its verify gate checks finding removal rather than full semantic safety), `qprobe`, and `Sieve` (NDJSON conformance battery for ML-KEM/ML-DSA/SLH-DSA implementations with user-supplied NIST ACVP vector loading). |
+| **[g1mn/pqproof](https://github.com/g1mn/pqproof)** | MIT (offline Python CLI) | Offline before/after migration verifier emitting a recomputable evidence hash with no AI model in the verdict, plus static matching of KpqC implementations against pinned KATs without executing target code. |
+| **[pqshift.dev](https://pqshift.dev)** | Commercial GitHub App (free tier for 5 public / 1 private repo; paid per repo thereafter) | Hosted GitHub bot that scans Go, Python, Node, and Java TLS/SSH configs and opens pull requests adding `X25519MLKEM768` alongside CI hybrid handshake and classical fallback proof jobs. |
+| **LatticeShift** (this repo) | Apache-2.0 (offline Python 3.12+ CLI + stdio MCP, zero third-party runtime deps) | Application-level deterministic verification engine combining: (A) bidirectional OpenSSL 3.5+/4.0 cross-peer KEM/DSA interop and bundled NIST ACVP FIPS 203/204 KATs, (B) hybrid TLS/fallback probes and adversarial malformed-signature and ML-KEM implicit-rejection tests, (C) static SQL/ORM/Go/C/cookie size-overflow and runtime payload checks, and (D) CNSA 2.0 policy gate, draft-OID/handwritten-lattice ban, before/after CycloneDX 1.6 CBOM diff, and SHA-256 verification receipts. |
 
 ## Example Verification Receipt
 
