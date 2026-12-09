@@ -754,7 +754,7 @@ def _scan_nginx(rel_path: str, source: str) -> list[CryptoFinding]:
         if not line:
             continue
 
-        ecdh_match = re.match(r"ssl_ecdh_curve\s+([^;]+);", line)
+        ecdh_match = re.search(r"\bssl_ecdh_curve\s+([^;]+);", line)
         if ecdh_match:
             tokens = [t.strip() for t in re.split(r"[:\s]+", ecdh_match.group(1)) if t.strip()]
             has_pqc = False
@@ -814,7 +814,7 @@ def _scan_nginx(rel_path: str, source: str) -> list[CryptoFinding]:
                         )
                     )
 
-        proto_match = re.match(r"ssl_protocols\s+([^;]+);", line)
+        proto_match = re.search(r"\bssl_protocols\s+([^;]+);", line)
         if proto_match:
             protos = proto_match.group(1).split()
             for proto in protos:
