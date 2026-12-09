@@ -67,6 +67,60 @@ uv run latticeshift receipt --verify LATTICESHIFT-RECEIPT.json
 | **Oracle C (Storage, Buffer & Wire Size Budgets)** | Static inspection of SQL DDL (`VARCHAR`/`VARBINARY`), SQLAlchemy/Django ORM fields, Go/C fixed `[N]byte` buffers, HTTP cookie/JWT 4 KB caps, plus runtime adapter payload checks. | `STORAGE_OVERFLOW_VARCHAR`, `STORAGE_OVERFLOW_ORM`, `BUFFER_OVERFLOW_FIXED_ARRAY`, `WIRE_OVERFLOW_HTTP_COOKIE` |
 | **Oracle D (Policy Gate & Before/After CBOM Diff)** | Bans pre-FIPS draft names/OIDs (`Kyber`, `Dilithium`, `0x6399`), bans handwritten lattice math, enforces CNSA 2.0 floors, and computes deterministic CycloneDX 1.6 CBOM diffs. | `DRAFT_IDENTIFIER_BANNED`, `POLICY_PARAM_BELOW_CNSA_2_0`, `HANDWRITTEN_LATTICE_MATH_BANNED`, `CBOM_DIFF_NEW_VIOLATIONS` |
 
+## Failure-Mode Battery (Offline, Synthetic)
+
+One command runs every `before`/`after` fixture pair under `examples/battery/` through
+all four oracles and compares what happened with what the manifest expects:
+
+```bash
+uv run latticeshift battery            # writes battery-out/battery-results.{json,md}
+uv run latticeshift battery --json     # print the results document instead of the table
+```
+
+It is offline and deterministic: no network, no model calls, no new dependencies, and two
+runs on the same machine produce byte-identical results files. It exits `0` only when
+every case matches, `1` on any mismatch, and `2` on a bad manifest. For each fixture the
+table lists the expected verdict, the actual verdict, and which oracle (A, B, C, D) fired;
+the JSON also records per-oracle verdicts and the failure codes.
+
+A case matches only when the actual verdict equals the expected verdict, the set of
+oracles that fired equals the expected set, and the expected failure codes are present.
+Cases that need a dynamic oracle (adapter interop or a live localhost TLS endpoint)
+require OpenSSL >= 3.5; without it they report `BLOCKED` and the battery fails rather
+than skipping silently. Static-only cases always run.
+
+This is our own synthetic battery. It is not PQCMigrate-Bench, it does not reproduce or
+report any of that benchmark's results, and it is not a measure of lift over any model
+or tool. It only checks that LatticeShift's oracles keep flagging the failures seeded in
+fixtures we wrote, and keep passing the controls. The failure categories follow the
+error-analysis categories in [arXiv 2612.06106](https://arxiv.org/abs/2612.06106); the
+fixtures themselves are ours.
+
+| Category | Fixtures (`examples/battery/manifest.json`) | Oracle that fires |
+| :--- | :--- | :--- |
+| Shared secret combined with the wrong hash | `acme_after_broken`, `wrong_hash_both_sides`, `wrong_hash_decap_only` | A (interop, ACVP KAT), B (KEM baseline) |
+| Classical fallback broken while updated peers still pass | `fallback_hybrid_only_broken` (control: `fallback_preserved_control`) | B (TLS fallback probe) |
+| Size or length overflow of new keys and ciphertexts | `size_go_buffer`, `size_orm_field`, `size_cookie_jwt`, plus the VARCHAR and cookie cases in `acme_after_broken` (control: `size_fixed_control`) | C |
+| Wire encoding mistakes | `wire_hex_public_key`, `wire_signature_length_prefix` | A (exact FIPS 203/204 lengths) |
+| Unexpected classical-only downgrade | `downgrade_static_config`, `downgrade_live_classical_only`, `downgrade_live_tls12_allowed` | D (static policy), B (live TLS) |
+
+Controls (`acme_after_verified`, `adapter_clean_control`, and the `*_control` cases) must
+return `PASS` with no oracle firing.
+
+### Not covered by the battery
+
+* Any error-analysis category of that paper that is not listed in the table above.
+* Wire-encoding mistakes that preserve exact lengths and still interoperate with the
+  OpenSSL peer (for example malformed DER/ASN.1 wrapping inside an application
+  container). Oracle A only sees raw key, ciphertext, and signature bytes.
+* Classical-fallback or downgrade behavior outside TLS (SSH, custom handshakes) and
+  anything not exposed on a TLS endpoint the harness can start or probe.
+* Application logic errors that do not touch a size budget, an interop path, a TLS
+  handshake, or a static policy rule.
+* Adapters not written in Python, and languages or config formats the scanner does not
+  parse.
+* Side channels and FIPS 140-3 validation (see the Threat Model below).
+
 ## Using LatticeShift With Coding Agents (Stdio MCP)
 
 LatticeShift includes a zero-dependency stdio JSON-RPC 2.0 MCP server exposing

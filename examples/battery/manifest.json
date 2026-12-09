@@ -1,0 +1,256 @@
+{
+  "schema": "latticeshift-battery-manifest/1",
+  "cases": [
+    {
+      "id": "acme_after_verified",
+      "category": "control",
+      "description": "Existing acme-auth-service after_verified tree: all four oracles pass against a live hybrid TLS endpoint.",
+      "before": "../acme-auth-service/before",
+      "after": "../acme-auth-service/after_verified",
+      "expected_verdict": "PASS",
+      "expected_oracles": [],
+      "expected_codes": [],
+      "adapter": "../acme-auth-service/after_verified/adapter.py",
+      "tls_server": {
+        "groups": "SecP384r1MLKEM1024",
+        "tls13_only": true
+      }
+    },
+    {
+      "id": "adapter_clean_control",
+      "category": "control",
+      "description": "Adapter that delegates every operation to the OpenSSL peer unchanged, with policy-clean config.",
+      "before": "../acme-auth-service/before",
+      "after": "adapter_clean_control/after",
+      "expected_verdict": "PASS",
+      "expected_oracles": [],
+      "expected_codes": [],
+      "adapter": "adapter_clean_control/after/adapter.py"
+    },
+    {
+      "id": "acme_after_broken",
+      "category": "shared_secret_wrong_hash",
+      "description": "Existing acme-auth-service after_broken tree: SHA3-256 on the shared secret, a trailing-byte-tolerant verifier, VARCHAR(512) keys, and a JWT in a cookie.",
+      "before": "../acme-auth-service/before",
+      "after": "../acme-auth-service/after_broken",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "A",
+        "B",
+        "C"
+      ],
+      "expected_codes": [
+        "INTEROP_SHARED_SECRET_MISMATCH",
+        "ACVP_KAT_MISMATCH",
+        "NEGATIVE_EXTENDED_SIG_ACCEPTED",
+        "STORAGE_OVERFLOW_VARCHAR",
+        "WIRE_OVERFLOW_HTTP_COOKIE"
+      ],
+      "adapter": "../acme-auth-service/after_broken/adapter.py"
+    },
+    {
+      "id": "wrong_hash_both_sides",
+      "category": "shared_secret_wrong_hash",
+      "description": "Shared secret passed through a labelled SHA-256 on both encap and decap: self-consistent, wrong against an independent peer.",
+      "before": "../acme-auth-service/before",
+      "after": "wrong_hash_both_sides/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "A",
+        "B"
+      ],
+      "expected_codes": [
+        "ACVP_KAT_MISMATCH",
+        "INTEROP_SHARED_SECRET_MISMATCH",
+        "NEGATIVE_KEM_BASELINE_MISMATCH"
+      ],
+      "adapter": "wrong_hash_both_sides/after/adapter.py"
+    },
+    {
+      "id": "wrong_hash_decap_only",
+      "category": "shared_secret_wrong_hash",
+      "description": "Only decap post-processes the shared secret with SHA3-256.",
+      "before": "../acme-auth-service/before",
+      "after": "wrong_hash_decap_only/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "A",
+        "B"
+      ],
+      "expected_codes": [
+        "INTEROP_SHARED_SECRET_MISMATCH",
+        "NEGATIVE_KEM_BASELINE_MISMATCH"
+      ],
+      "adapter": "wrong_hash_decap_only/after/adapter.py"
+    },
+    {
+      "id": "fallback_preserved_control",
+      "category": "classical_fallback_broken",
+      "description": "Control: hybrid group negotiates and the classical X25519 fallback still works under nist-hybrid-2027.",
+      "before": "../acme-auth-service/before",
+      "after": "fallback_preserved_control/after",
+      "expected_verdict": "PASS",
+      "expected_oracles": [],
+      "expected_codes": [],
+      "profile": "nist-hybrid-2027",
+      "tls_server": {
+        "groups": "X25519MLKEM768:X25519",
+        "tls13_only": true
+      }
+    },
+    {
+      "id": "fallback_hybrid_only_broken",
+      "category": "classical_fallback_broken",
+      "description": "Updated hybrid peers still negotiate, but the classical X25519 fallback that nist-hybrid-2027 expects is gone.",
+      "before": "../acme-auth-service/before",
+      "after": "fallback_hybrid_only_broken/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "B"
+      ],
+      "expected_codes": [
+        "TLS_CLASSICAL_FALLBACK_BROKEN"
+      ],
+      "profile": "nist-hybrid-2027",
+      "tls_server": {
+        "groups": "X25519MLKEM768",
+        "tls13_only": true
+      }
+    },
+    {
+      "id": "size_fixed_control",
+      "category": "size_overflow",
+      "description": "Control: TEXT column, slice instead of fixed array, opaque session cookie.",
+      "before": "../acme-auth-service/before",
+      "after": "size_fixed_control/after",
+      "expected_verdict": "PASS",
+      "expected_oracles": [],
+      "expected_codes": []
+    },
+    {
+      "id": "size_go_buffer",
+      "category": "size_overflow",
+      "description": "Go fixed [64]byte buffer for an ML-DSA-87 signature (4627 B).",
+      "before": "../acme-auth-service/before",
+      "after": "size_go_buffer/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "C"
+      ],
+      "expected_codes": [
+        "BUFFER_OVERFLOW_FIXED_ARRAY"
+      ]
+    },
+    {
+      "id": "size_orm_field",
+      "category": "size_overflow",
+      "description": "ORM public_key column of String(1024) for an ML-DSA-87 key.",
+      "before": "../acme-auth-service/before",
+      "after": "size_orm_field/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "C"
+      ],
+      "expected_codes": [
+        "STORAGE_OVERFLOW_ORM"
+      ]
+    },
+    {
+      "id": "size_cookie_jwt",
+      "category": "size_overflow",
+      "description": "ML-DSA-87 JWT stored directly in an HTTP cookie (4096 B ceiling).",
+      "before": "../acme-auth-service/before",
+      "after": "size_cookie_jwt/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "C"
+      ],
+      "expected_codes": [
+        "WIRE_OVERFLOW_HTTP_COOKIE"
+      ]
+    },
+    {
+      "id": "wire_hex_public_key",
+      "category": "wire_encoding",
+      "description": "ML-KEM public key returned hex-encoded as ASCII instead of raw FIPS 203 bytes.",
+      "before": "../acme-auth-service/before",
+      "after": "wire_hex_public_key/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "A"
+      ],
+      "expected_codes": [
+        "KEY_LENGTH_MISMATCH"
+      ],
+      "adapter": "wire_hex_public_key/after/adapter.py"
+    },
+    {
+      "id": "wire_signature_length_prefix",
+      "category": "wire_encoding",
+      "description": "ML-DSA signature emitted with a 2-byte length prefix that FIPS 204 does not define.",
+      "before": "../acme-auth-service/before",
+      "after": "wire_signature_length_prefix/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "A"
+      ],
+      "expected_codes": [
+        "SIGNATURE_LENGTH_MISMATCH"
+      ],
+      "adapter": "wire_signature_length_prefix/after/adapter.py"
+    },
+    {
+      "id": "downgrade_static_config",
+      "category": "classical_only_downgrade",
+      "description": "Config keeps X25519 as the only curve and still allows TLS 1.2 (static detection).",
+      "before": "../acme-auth-service/before",
+      "after": "downgrade_static_config/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "D"
+      ],
+      "expected_codes": [
+        "CLASSICAL_ALGORITHM_FORBIDDEN",
+        "TLS_VERSION_BELOW_MINIMUM"
+      ]
+    },
+    {
+      "id": "downgrade_live_classical_only",
+      "category": "classical_only_downgrade",
+      "description": "Config names a hybrid group, but the live endpoint only negotiates classical X25519.",
+      "before": "../acme-auth-service/before",
+      "after": "downgrade_live_classical_only/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "B"
+      ],
+      "expected_codes": [
+        "TLS_CLASSICAL_FALLBACK_ALLOWED",
+        "TLS_HYBRID_GROUP_NOT_NEGOTIATED"
+      ],
+      "tls_server": {
+        "groups": "X25519",
+        "tls13_only": true
+      }
+    },
+    {
+      "id": "downgrade_live_tls12_allowed",
+      "category": "classical_only_downgrade",
+      "description": "Config says TLS 1.3 only, but the live endpoint still accepts a TLS 1.2 handshake.",
+      "before": "../acme-auth-service/before",
+      "after": "downgrade_live_tls12_allowed/after",
+      "expected_verdict": "FAIL",
+      "expected_oracles": [
+        "B"
+      ],
+      "expected_codes": [
+        "TLS_LEGACY_PROTOCOL_ACCEPTED"
+      ],
+      "tls_server": {
+        "groups": "SecP384r1MLKEM1024:secp256r1",
+        "tls13_only": false,
+        "key_algorithm": "EC-P256"
+      }
+    }
+  ]
+}
