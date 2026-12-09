@@ -1,0 +1,54 @@
+[build-system]
+requires = ["uv_build>=0.9.0,<0.15.0"]
+build-backend = "uv_build"
+
+[project]
+name = "latticeshift"
+version = "0.1.0"
+description = "Deterministic cryptographic verification oracles for post-quantum migrations."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [
+    { name = "Karan Kapur", email = "kkapur5@wisc.edu" },
+]
+keywords = [
+    "post-quantum-cryptography",
+    "pqc",
+    "cnsa-2.0",
+    "fips-203",
+    "fips-204",
+    "fips-205",
+    "ml-kem",
+    "ml-dsa",
+    "slh-dsa",
+]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = []
+
+[project.scripts]
+latticeshift = "latticeshift.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
