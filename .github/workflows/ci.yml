@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync dev dependencies
+        run: uv sync --python 3.12
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Run static and unit test suite
+        run: |
+          uv run pytest \
+            tests/test_registry.py \
+            tests/test_profiles.py \
+            tests/test_scanner.py \
+            tests/test_cbom.py \
+            tests/test_oracle_d.py \
+            tests/test_mcp.py
+
+      - name: Run OpenSSL 3.5+ dynamic oracle checks when available
+        run: |
+          if uv run latticeshift doctor --json > /dev/null 2>&1; then
+            uv run pytest
+            ./examples/run_demo.sh
+          else
+            echo "Skipping OpenSSL >= 3.5 dynamic oracle checks (runner OpenSSL is older)."
+            openssl version || true
+          fi
