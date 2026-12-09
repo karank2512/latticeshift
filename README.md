@@ -31,9 +31,7 @@ self-referential unit tests miss:
 LatticeShift sits downstream of CBOM discovery tools and coding agents to gate
 migrations behind deterministic, independent verification oracles.
 
-## Current Milestone (Day 1 Foundation)
-
-Day 1 establishes the verified cryptographic core and environment checks:
+## Current Milestone (Days 1 and 2)
 
 * **Immutable FIPS 203 / 204 / 205 and hybrid registry (`latticeshift.registry`):**
   Exact raw, hex, base64, base64url, SPKI DER/PEM, and PKCS#8 DER/PEM byte
@@ -51,6 +49,14 @@ Day 1 establishes the verified cryptographic core and environment checks:
 * **Local environment doctor (`latticeshift doctor`):** Verifies local OpenSSL
   >= 3.5 and PQC algorithm availability (`ML-KEM-1024`, `ML-DSA-87`,
   `X25519MLKEM768`, `SecP384r1MLKEM1024`) without writing any host state.
+* **CycloneDX 1.6 CBOM ingest/export, static scanner, and migration planner:**
+  * `latticeshift scan`: Python AST, Go, Nginx, Envoy, and OpenSSH static
+    scanner with strict private-key redaction (SHA-256 fingerprint only; zero
+    key bytes emitted), exporting deterministic CycloneDX 1.6 CBOM JSON.
+  * `latticeshift plan`: imports CycloneDX 1.6+ CBOMs (from LatticeShift,
+    cbomkit, or PQCensus) or scans a directory directly to emit
+    `migration-plan.json` with target PQC algorithms, serialized byte budgets,
+    and required verification oracles.
 
 ## Quickstart
 
@@ -58,10 +64,14 @@ Day 1 establishes the verified cryptographic core and environment checks:
 # Check local OpenSSL PQC readiness (read-only, zero host state written)
 uv run latticeshift doctor --json
 
-# Inspect standardized PQC byte budgets and OIDs
-uv run latticeshift registry --algorithm ML-DSA-87 --json
+# Scan a repository and export a deterministic CycloneDX 1.6 CBOM
+uv run latticeshift scan path/to/repo --format cbom --output cbom.json
 
-# Inspect a compliance profile
+# Compile a CNSA 2.0 migration plan from a CycloneDX 1.6 CBOM
+uv run latticeshift plan --cbom cbom.json --profile cnsa-2.0 --output migration-plan.json
+
+# Inspect standardized PQC byte budgets and compliance profiles
+uv run latticeshift registry --algorithm ML-DSA-87 --json
 uv run latticeshift profiles --profile cnsa-2.0 --json
 
 # Run unit tests
