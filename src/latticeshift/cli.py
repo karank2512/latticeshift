@@ -9,6 +9,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from latticeshift import __version__
+from latticeshift.battery import (
+    default_manifest_path,
+    format_markdown,
+    run_battery,
+    write_results,
+)
 from latticeshift.cbom import export_cbom
 from latticeshift.doctor import format_doctor_text, run_doctor
 from latticeshift.mcp_server import run_verification_suite, serve_stdio
@@ -203,6 +209,26 @@ def _cmd_receipt(args: argparse.Namespace) -> int:
     return 0 if receipt["overall_verdict"] == "PASS" else 1
 
 
+def _cmd_battery(args: argparse.Namespace) -> int:
+    manifest = args.manifest or default_manifest_path()
+    if manifest is None:
+        print("Error: no bundled battery manifest found; pass --manifest PATH", file=sys.stderr)
+        return 2
+    try:
+        results = run_battery(manifest)
+    except (FileNotFoundError, KeyError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    json_path, md_path = write_results(results, args.out_dir)
+    if args.json:
+        print(json.dumps(results, indent=2, sort_keys=True))
+    else:
+        print(format_markdown(results))
+        print(f"Wrote {json_path} and {md_path}")
+    return 0 if results["passed"] else 1
+
+
 def _cmd_mcp(args: argparse.Namespace) -> int:
     _ = args
     return serve_stdio()
@@ -381,6 +407,23 @@ def build_parser() -> argparse.ArgumentParser:
     receipt_parser.add_argument("--md-out", default=None)
     receipt_parser.add_argument("--json", action="store_true")
     receipt_parser.set_defaults(func=_cmd_receipt)
+
+    battery_parser = subparsers.add_parser(
+        "battery",
+        help="Run the offline synthetic failure-mode battery over before/after fixture pairs.",
+    )
+    battery_parser.add_argument(
+        "--manifest",
+        default=None,
+        help="Battery manifest JSON (default: examples/battery/manifest.json in a checkout).",
+    )
+    battery_parser.add_argument(
+        "--out-dir",
+        default="battery-out",
+        help="Directory for battery-results.json and battery-results.md (default: battery-out).",
+    )
+    battery_parser.add_argument("--json", action="store_true", help="Print results JSON.")
+    battery_parser.set_defaults(func=_cmd_battery)
 
     mcp_parser = subparsers.add_parser(
         "mcp",

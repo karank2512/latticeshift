@@ -32,6 +32,7 @@ jobs:
             tests/test_scanner.py \
             tests/test_cbom.py \
             tests/test_oracle_d.py \
+            tests/test_battery.py \
             tests/test_mcp.py
 
       - name: Run OpenSSL 3.5+ dynamic oracle checks when available
@@ -39,6 +40,7 @@ jobs:
           if uv run latticeshift doctor --json > /dev/null 2>&1; then
             uv run pytest
             ./examples/run_demo.sh
+            uv run latticeshift battery --out-dir battery-out
           else
             echo "Skipping OpenSSL >= 3.5 dynamic oracle checks (runner OpenSSL is older)."
             openssl version || true
